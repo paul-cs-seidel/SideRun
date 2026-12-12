@@ -10,6 +10,9 @@
   const NS = 'http://www.w3.org/2000/svg';
   const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
   const mix = (a, b, t) => a * (1 - t) + b * t;
+  const EASE_STEPS_PER_SECOND = 38;
+  const FRAME_TOLERANCE_MS = 2;
+  const MAX_STEP_MS = 100;
 
   /**
    * Apple-style squircle radius calculation
@@ -234,7 +237,8 @@
     function step() {
       if (disposed || !isInViewport) return;
       const now = performance.now();
-      if (now - lastFrame < 1000 / cfg.maxFps) return;
+      const elapsed = now - lastFrame;
+      if (elapsed < 1000 / cfg.maxFps - FRAME_TOLERANCE_MS) return;
       lastFrame = now;
 
       updateTargets();
@@ -252,8 +256,10 @@
         primary.eased = primary.target;
         secondary.eased = secondary.target;
       } else {
-        primary.eased += (primary.target - primary.eased) * cfg.ease;
-        secondary.eased += (secondary.target - secondary.eased) * cfg.ease;
+        const steps = Math.min(elapsed, MAX_STEP_MS) * EASE_STEPS_PER_SECOND / 1000;
+        const ease = 1 - Math.pow(Math.max(0, 1 - cfg.ease), steps);
+        primary.eased += (primary.target - primary.eased) * ease;
+        secondary.eased += (secondary.target - secondary.eased) * ease;
       }
       applyDashes();
     }
