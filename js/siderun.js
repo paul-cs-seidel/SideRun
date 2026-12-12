@@ -270,16 +270,19 @@
     const onLeave = () => { state.isHover = false; };
 
     // Attach events
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    let releaseTimer = null;
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     if (cfg.trackPointer && !isTouch) {
-      hostEl.addEventListener('pointerenter', onEnter, { passive: true });
-      hostEl.addEventListener('pointermove', onMove, { passive: true });
-      hostEl.addEventListener('pointerleave', onLeave, { passive: true });
+      hostEl.addEventListener('pointerenter', onEnter, { passive: true, signal });
+      hostEl.addEventListener('pointermove', onMove, { passive: true, signal });
+      hostEl.addEventListener('pointerleave', onLeave, { passive: true, signal });
     } else if (cfg.trackPointer && isTouch) {
       // Touch devices with pointer tracking - also listen to pointer events for hybrid devices
-      hostEl.addEventListener('pointerenter', onEnter, { passive: true });
-      hostEl.addEventListener('pointermove', onMove, { passive: true });
-      hostEl.addEventListener('pointerleave', onLeave, { passive: true });
+      hostEl.addEventListener('pointerenter', onEnter, { passive: true, signal });
+      hostEl.addEventListener('pointermove', onMove, { passive: true, signal });
+      hostEl.addEventListener('pointerleave', onLeave, { passive: true, signal });
     } else {
       // Navbar mode: hover on links
       const links = hostEl.querySelectorAll('a');
@@ -291,13 +294,13 @@
           state.hoverX = clamp(((r.left + r.right) / 2 - hostRect.left) / (hostRect.width || 1), 0, 1);
         };
         links.forEach(l => {
-          l.addEventListener('mouseenter', linkEnter);
-          l.addEventListener('mouseleave', onLeave);
+          l.addEventListener('mouseenter', linkEnter, { signal });
+          l.addEventListener('mouseleave', onLeave, { signal });
         });
-        hostEl.addEventListener('mouseleave', onLeave);
+        hostEl.addEventListener('mouseleave', onLeave, { signal });
       } else {
-        hostEl.addEventListener('mouseenter', () => { state.isHover = true; });
-        hostEl.addEventListener('mouseleave', onLeave);
+        hostEl.addEventListener('mouseenter', () => { state.isHover = true; }, { signal });
+        hostEl.addEventListener('mouseleave', onLeave, { signal });
       }
     }
 
@@ -328,7 +331,7 @@
         if (inBounds) {
           state.isHover = true;
         }
-      }, { passive: true });
+      }, { passive: true, signal });
       
       hostEl.addEventListener('touchmove', (e) => {
         if (state.isHover) {
@@ -338,16 +341,17 @@
             state.isHover = false;
           }
         }
-      }, { passive: true });
+      }, { passive: true, signal });
       
       hostEl.addEventListener('touchend', () => {
         // Slightly delayed release for smoother animation back to rest
-        setTimeout(() => { state.isHover = false; }, 100);
-      }, { passive: true });
+        clearTimeout(releaseTimer);
+        releaseTimer = setTimeout(() => { state.isHover = false; }, 100);
+      }, { passive: true, signal });
       
       hostEl.addEventListener('touchcancel', () => {
         state.isHover = false;
-      }, { passive: true });
+      }, { passive: true, signal });
     }
 
     // ResizeObserver with debounce
@@ -388,6 +392,9 @@
       if (io) io.disconnect();
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
+      listeners.abort();
+      clearTimeout(resizeTimer);
+      clearTimeout(releaseTimer);
       injected.remove();
       cleanupMap.delete(strokeHost);
     };
