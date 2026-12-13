@@ -273,7 +273,7 @@
 
     const onEnter = (e) => { state.isHover = true; if (cfg.trackPointer) updateFromEvent(e); };
     const onMove = (e) => { if (cfg.trackPointer) updateFromEvent(e); };
-    const onLeave = () => { state.isHover = false; };
+    const onLeave = (e) => { if (e.pointerType !== 'touch') state.isHover = false; };
 
     // Attach events
     const listeners = new AbortController();
